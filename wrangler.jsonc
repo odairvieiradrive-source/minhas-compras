@@ -1,11 +1,7 @@
 {
-  "name": "minhas-compras-ia",
+  "name": "minhas-compras",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
-  "secrets": {
-    "required": [
-      "GEMINI_API_KEY",
-      "APP_TOKEN"
-    ]
-  }
+  "workers_dev": true,
+  "keep_vars": true
 }
