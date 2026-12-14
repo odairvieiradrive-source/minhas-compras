@@ -6,5 +6,24 @@
   "keep_vars": true,
   "ai": {
     "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FAMILIES",
+        "class_name": "FamilyStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v6-sqlite",
+      "new_sqlite_classes": [
+        "FamilyStore"
+      ]
+    }
+  ],
+  "vars": {
+    "FIREBASE_WEB_CONFIG": "{\"apiKey\":\"AIzaSyDtPBgxihXy04Lv1l5if_OFx8dj4FDQ7ns\",\"authDomain\":\"intense-idea-517700-m7.firebaseapp.com\",\"projectId\":\"intense-idea-517700-m7\",\"appId\":\"1:194994586722:web:a50ed9cc1edb5ac7b57d3b\"}"
   }
 }
