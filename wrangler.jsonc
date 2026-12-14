@@ -6,5 +6,21 @@
   "keep_vars": true,
   "ai": {
     "binding": "AI"
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FAMILIES",
+        "class_name": "FamilyStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v6-sqlite",
+      "new_sqlite_classes": [
+        "FamilyStore"
+      ]
+    }
+  ]
 }
