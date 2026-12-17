@@ -1,6 +1,6 @@
 import {extraIndexes} from "./index-extra.js";
 import {recipeSnapshot} from "../recipe-snapshot-799.js";
-import {qnorm as normal,queryGroups,queryScore,isBeefQuery,beefTitle,matchesRecipe,snapshotMatches} from "../recipe-query-799.js";
+import {qnorm as normal,correctQuery,queryGroups,queryScore,isBeefQuery,beefTitle,matchesRecipe,snapshotMatches} from "../recipe-query-7100.js";
 export {queryGroups,queryScore};
 import {compressedIndex} from "./recipe-index.js";
 // Search only published recipe pages on explicitly trusted hosts. No AI-created recipe sources.
@@ -25,7 +25,7 @@ async function panelSearch(query){
 }
 const snapshotByUrl=new Map(recipeSnapshot.map(r=>[r.url,r]));
 function scoreCandidate(url,q,groups){const r=snapshotByUrl.get(url);if(r&&!matchesRecipe(r,q,groups))return 0;if(isBeefQuery(q)&&!beefTitle(slug(url)))return 0;return queryScore(r?.title||slug(url),groups)||(r&&matchesRecipe(r,q,groups)?1:0)}
-export async function findPublished(query,page=0){const groups=queryGroups(query);if(!groups.length)return {results:[],total:0,more:false,unavailable:false};const [idx,panel]=await Promise.allSettled([sourceIndex(),panelSearch(query)]);const urls=[...new Set([...(idx.status==="fulfilled"?idx.value:[]),...(panel.status==="fulfilled"?panel.value:[]),...recipeSnapshot.map(r=>r.url)])];
+export async function findPublished(query,page=0){query=correctQuery(query);const groups=queryGroups(query);if(!groups.length)return {results:[],total:0,more:false,unavailable:false};const [idx,panel]=await Promise.allSettled([sourceIndex(),panelSearch(query)]);const urls=[...new Set([...(idx.status==="fulfilled"?idx.value:[]),...(panel.status==="fulfilled"?panel.value:[]),...recipeSnapshot.map(r=>r.url)])];
  const candidates=urls.map(url=>({url,score:scoreCandidate(url,query,groups)})).filter(x=>x.score).sort((a,b)=>Number(snapshotByUrl.has(b.url))-Number(snapshotByUrl.has(a.url))||b.score-a.score||a.url.localeCompare(b.url));
  const size=18,offset=page*size,chosen=candidates.slice(offset,offset+size),results=[];let failed=0;
  for(let i=0;i<chosen.length;i+=6){const settled=await Promise.allSettled(chosen.slice(i,i+6).map(async({url})=>{const cached=snapshotByUrl.get(url);if(cached)return cached;const r=extractPublished(await fetchPage(url,7500),url);if(!r||!matchesRecipe(r,query,groups))return null;return r}));for(const x of settled){if(x.status!=="fulfilled"||!x.value){failed++;continue}const {steps,...rest}=x.value;results.push(rest)}}
