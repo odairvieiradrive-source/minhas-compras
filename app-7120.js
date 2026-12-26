@@ -158,7 +158,7 @@ for(const k of ["smartOpen","reorderGo"])$(k).addEventListener("click",()=>void 
 $("smartDialog").addEventListener("close",()=>{reorderPushTicket++});
 const reminderDialogObserver=new MutationObserver(()=>{if($("smartDialog").open)void reorderPushState()});reminderDialogObserver.observe($("smartDialog"),{attributes:true,attributeFilter:["open"]});
 const marketRadar=setupRadar({marketPages:b=>api("marketPages",b),getItems:()=>list()?.items||[]});
-setupFamily({scope:()=>user&&gid()?user.uid+":"+gid():"",group:gid,history:getRecipeHistory,api,edit:canEdit,items:()=>list()?.items||[],detail:r=>recipes.detail(r),add:items=>{
+setupFamily({scope:()=>user&&gid()?user.uid+":"+gid():"",group:gid,history:getRecipeHistory,api,edit:canEdit,items:()=>list()?.items||[],detail:r=>recipes.detail(r),adjust:(iid,price)=>list()?.items.some(x=>x.id===iid)&&canEdit()&&enqueue([{type:"patchItem",lid:list().id,iid,fields:{price}}]),add:items=>{
  const l=list();if(!l||!canEdit())return false;const seen=new Set(l.items.map(x=>shoppingKey(x.name))),ops=[];
  for(const x of items){const k=shoppingKey(x.name);if(!k||seen.has(k))continue;seen.add(k);ops.push({type:"createItem",lid:l.id,iid:id(),fields:{name:x.name,qty:x.qty,price:marketAssistant.estimate(x.name).price,done:false}})}
  return !ops.length||enqueue(ops,null,false)}});
