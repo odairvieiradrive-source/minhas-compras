@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import {DatabaseSync} from 'node:sqlite';
+import {validKey} from './server/nfce.js';
+import {setupCheckout,parseTotal,totalCart} from './checkout-7141.js';
+const src=fs.readFileSync(new URL('./server/collab.js',import.meta.url),'utf8'),db=new DatabaseSync(':memory:');
+db.exec(src.match(/this\.sql\.exec\("(CREATE TABLE IF NOT EXISTS groups_v6 .*?)"\)\}/)[1]);
+db.exec("INSERT INTO lists(gid,id,name) VALUES('family','list','Mercado');INSERT INTO items(gid,lid,id,name,qty,price,done) VALUES('family','list','a','Leite',2,500,1),('family','list','b','Arroz',1,2500,1),('family','list','c','Pão',1,400,0);");
+const context={one:(s,...v)=>db.prepare(s).get(...v),sql:{exec:(s,...v)=>db.prepare(s).run(...v)}};const code=src.slice(src.indexOf('case "checkoutPurchase":{'),src.indexOf('case "archivePurchased":{'));
+const invoke=new Function('g','u','op','safeId','fail','switch(op.type){'+code+'}');
+const run=op=>invoke.call(context,'family','owner',op,x=>typeof x==='string',m=>{throw Error(m)});
+const receipt={checkout:true,source:'total',total:3600,cartTotal:3500,rows:[],date:'2026-12-27',merchant:'Mercado',decision:'Diferença registrada'};
+run({type:'checkoutPurchase',id:'one',lid:'list',iids:['a','b'],receipt});assert.equal(db.prepare("SELECT COUNT(*) n FROM purchase_history WHERE gid='family'").get().n,2);
+assert.equal(db.prepare("SELECT deleted FROM items WHERE id='c'").get().deleted,0);
+const r=JSON.parse(db.prepare("SELECT v FROM home_values WHERE k='r:one'").get().v);assert.equal(r.cartTotal,3500);assert.equal(r.total,3600);assert.deepEqual(r.purchaseItemIds,['a','b']);assert.equal(r.checkoutVerified,true);
+assert.equal(parseTotal('1.234,56'),123456);assert.equal(parseTotal('85,70'),8570);assert.equal(parseTotal('85.70'),8570);assert.equal(parseTotal('85'),8500);assert.equal(parseTotal(''),null);assert.equal(parseTotal('-5'),null);
+class E{constructor(t){this.t=t;this.children=[];this._text='';this.value='';this.dataset={};this.open=false;this.style={}}get textContent(){return this._text+this.children.map(x=>x.textContent).join('')}set textContent(s){this._text=String(s);this.children=[]}append(...a){this.children.push(...a);if(this.t==='select'&&!this.value)this.value=a[0].value||a[0].textContent}replaceChildren(...a){this.children=a;this._text=''}setAttribute(){}showModal(){this.open=true}close(){this.open=false}focus(){}}
+const ids={};globalThis.document={createElement:t=>new E(t),getElementById:i=>ids[i]??=new E(i)};
+let saved,after=0,c={scope:'f',lid:'list',items:[{id:'a',name:'Leite',qty:2,price:500,done:true}]};const k=Array.from({length:10},(_,i)=>'5126120000000000010065001000000001100000000'+i).find(validKey);const checkout=setupCheckout({api:async()=>({key:k,rows:[{name:'Leite',qty:2,unit:'UN',unitCents:500,cents:1000}],total:1000,source:'sefaz',merchant:'Mercado',date:'2026-12-27',complete:true}),receiptLines:()=>[],context:()=>c,finish:(x,r)=>{saved=r;return true},after:()=>after++});
+const find=(e,p)=>p(e)?e:e.children.map(x=>find(x,p)).find(Boolean);
+checkout.open();const body=ids.checkoutBody;assert(ids.checkoutDialog.open);find(body,e=>e.dataset.mode==='total').onclick();const inp=find(body,e=>e.inputMode==='decimal');inp.value='11,00';inp.oninput();assert.match(body.textContent,/a mais/);find(body,e=>e._text==='Confirmar e finalizar').onclick();assert.equal(saved.total,1100);assert.equal(saved.cartTotal,1000);assert.equal(after,1);assert(!ids.checkoutDialog.open);
+checkout.open();find(body,e=>e.dataset.mode==='skip').onclick();find(body,e=>e._text==='Finalizar sem conferir').onclick();assert.equal(saved,null);assert.equal(after,2);
+checkout.open();find(body,e=>e.dataset.mode==='qr').onclick();find(body,e=>e.type==='url').value='http://www.sefaz.mt.gov.br/nfce/consultanfce?p='+k+'|3|1';await find(body,e=>e._text==='Importar NFC-e').onclick();assert.match(body.textContent,/Itens importados/);assert.equal(after,2);find(body,e=>e._text==='Confirmar e finalizar compra').onclick();assert.equal(saved.key,k);assert.equal(saved.total,1000);assert.equal(after,3);
+console.log('Checkout: SQL archive, pending kept, receipt saved, manual total, comparison, skip and callback OK');
