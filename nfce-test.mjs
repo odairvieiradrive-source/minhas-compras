@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {validKey,fiscalURL,parseXML,parseFiscalHTML,consultFiscal} from './server/nfce.js';
+let base='5126120000000000010065001000000001100000000';assert.equal(base.length,43);
+let k=Array.from({length:10},(_,i)=>base+i).find(validKey);assert.ok(k);
+const url='http://www.sefaz.mt.gov.br/nfce/consultanfce?p='+k+'|3|1';
+assert.equal(fiscalURL(url).key,k);assert.match(fiscalURL(url).url,/^https:/);assert.throws(()=>fiscalURL(url.replace('www.sefaz.mt.gov.br','evil.example')));assert.throws(()=>fiscalURL(url.replace('|3|1','|3|2')));
+const xml='<nfeProc><NFe><infNFe Id="NFe'+k+'"><ide><mod>65</mod><dhEmi>2026-12-27T10:00:00-04:00</dhEmi></ide><emit><xNome>Mercado Teste &amp; Filho</xNome></emit><det nItem="1"><prod><cProd>123</cProd><xProd>FRALDINHA</xProd><qCom>1.4500</qCom><uCom>KG</uCom><vUnCom>30.0000</vUnCom><vProd>43.50</vProd></prod></det><det nItem="2"><prod><cProd>222</cProd><xProd>LEITE</xProd><qCom>2</qCom><uCom>UN</uCom><vUnCom>5.00</vUnCom><vProd>10.00</vProd></prod></det><total><ICMSTot><vProd>53.50</vProd><vDesc>3.50</vDesc><vNF>50.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>';
+const x=parseXML(xml);assert.equal(x.total,5000);assert.equal(x.rows.length,2);assert.equal(x.rows[0].qty,1.45);assert.equal(x.rows[1].unitCents,500);assert.equal(x.complete,true);assert.equal(x.discount,350);assert.equal(x.merchant,'Mercado Teste & Filho');
+const html='<div>Emitente: Mercado Teste CNPJ: 00</div><div>Emissão: 27/12/2026</div><table><tr><th>Código</th><th>Descrição</th><th>Qtde</th><th>Un</th><th>Vl Unit</th><th>Vl Total</th></tr><tr><td>123</td><td>FRALDINHA</td><td>1,450</td><td>KG</td><td>30,00</td><td>43,50</td></tr><tr><td>222</td><td>LEITE</td><td>2,000</td><td>UN</td><td>5,00</td><td>10,00</td></tr></table><div>Qtde. Total de Itens: 2</div><div>Valor Total R$ 53,50</div><div>Valor Descontos R$ 3,50</div><div>Valor a Pagar R$ 50,00</div>';
+const h=parseFiscalHTML(html,k);assert.equal(h.rows.length,2);assert.equal(h.rows[0].qty,1.45);assert.equal(h.total,5000);assert.equal(h.complete,true);
+const compact='<div class="txtTopo">Mercado Teste</div><table><tr><td><span class="txtTit">LEITE</span><span class="RCod">(Código: 22)</span><span class="Rqtd"><strong>Qtde.:</strong>2,000</span><span class="RUN"><strong>UN:</strong>UN</span><span class="RvlUnit"><strong>Vl. Unit.:</strong>5,00</span></td><td><span class="valor">10,00</span></td></tr></table><div>Valor a Pagar R$ 10,00</div>';
+const c=parseFiscalHTML(compact,k);assert.equal(c.rows[0].name,'LEITE');assert.equal(c.rows[0].qty,2);assert.equal(c.complete,true);
+assert.equal((await consultFiscal(url,async()=>new Response(html))).total,5000);
+await assert.rejects(consultFiscal(url,async()=>new Response(null,{status:302,headers:{location:'https://evil.example'}})));
+assert.throws(()=>parseFiscalHTML('<h1>captcha</h1>',k));assert.throws(()=>parseXML('<!DOCTYPE a>'+xml));console.log('NFC-e: QR, validação, XML, HTML tabela, HTML compacto, totais, desconto e bloqueios OK');
